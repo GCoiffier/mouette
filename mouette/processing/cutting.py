@@ -185,7 +185,7 @@ class SingularityCutter(SurfaceMeshCutter):
 
         Keyword Args:
             features (FeatureEdgeDetector, optional): feature edge data structure. If provided, the cuts will follow the feature as much as possible. Defaults to None.
-            debug (bool): debug mode. Computes additionnal outputs as mesh attributes. Defaults to False
+            debug (bool): debug mode. Computes additional outputs as mesh attributes. Defaults to False
 
         Attributes:
             cut_edges (set): indices of edges that were cut

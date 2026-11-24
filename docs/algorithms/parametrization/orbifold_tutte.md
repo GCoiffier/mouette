@@ -34,9 +34,10 @@ orbTutte.run()
     options:
         heading_level: 2
         filters:
-        - "!PointCloud"
-        - "!PolyLine"
-        - "!SurfaceMesh"
-        - "!VolumeMesh"
-        - "!check_argument"
-        - "!BoundaryMode"
+            - "!Mesh"
+            - "!PointCloud"
+            - "!PolyLine"
+            - "!SurfaceMesh"
+            - "!VolumeMesh"
+            - "!check_argument"
+            - "!BoundaryMode"

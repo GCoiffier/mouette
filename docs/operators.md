@@ -2,19 +2,20 @@
 title: "Matrix operators"
 ---
 
-# Connectivity operators
+## Connectivity operators
 
 :::mouette.operators.adjacency
     options:
-        heading_level: 2
+        heading_level: 3
         filters:
+            - "!Mesh"
             - "!PointCloud"
             - "!PolyLine"
             - "!SurfaceMesh"
             - "!VolumeMesh"
             - "!check_argument"
 
-# Gradient operator
+## Gradient operator
 
 ```python
     G = M.operators.gradient(mesh)
@@ -22,14 +23,14 @@ title: "Matrix operators"
     grad = G @ my_fun
 ```
 
-:::mouette.operators.gradient
+:::mouette.operators.gradient_op
     options:
-        heading_level: 2
+        heading_level: 3
         members:
             - gradient
 
 
-# Laplacian operators
+## Laplacian operators
 [https://en.wikipedia.org/wiki/Discrete_Laplace_operator#Mesh_Laplacians](https://en.wikipedia.org/wiki/Discrete_Laplace_operator#Mesh_Laplacians)
 
 We refer to [this course](https://www.cs.cmu.edu/~kmcrane/Projects/Other/SwissArmyLaplacian.pdf) for a great overview of the Laplacian operator and its use in geometry processing.
@@ -53,7 +54,7 @@ for _ in range(10):
 
 :::mouette.operators.laplacian_op
     options:
-        heading_level: 2
+        heading_level: 3
         members:
             - graph_laplacian
             - laplacian

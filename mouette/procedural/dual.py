@@ -1,4 +1,4 @@
-from ..attributes import face_barycenter, face_circumcenter
+from ..attributes import face_barycenter, triangle_circumcenter
 from ..mesh.datatypes import *
 from ..mesh.mesh import from_arrays
 
@@ -16,7 +16,7 @@ def dual_mesh(mesh: SurfaceMesh, mode:str = "barycenter") -> SurfaceMesh:
     if mode.lower() == "barycenter":
         dual_pts = face_barycenter(mesh, persistent=False)
     elif mode.lower() == "circumcenter":
-        dual_pts = face_circumcenter(mesh, persistent=False)
+        dual_pts = triangle_circumcenter(mesh, persistent=False)
 
     raw_dual = RawMeshData()
     for F in mesh.id_faces:

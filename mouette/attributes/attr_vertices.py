@@ -13,7 +13,7 @@ from ..geometry import Vec
 
 @njit(cache=True)
 def _degree(V,E):
-    deg = np.zeros(V.shape[0], dtype=int)
+    deg = np.zeros(V.shape[0], dtype=np.int64)
     for i in range(E.shape[0]):
         deg[E[i,0]] += 1
         deg[E[i,1]] += 1
@@ -44,15 +44,12 @@ def _angle_defects(C, angles, defects):
     return defects
 
 @allowed_mesh_types(SurfaceMesh)
-def angle_defects(mesh : SurfaceMesh, zero_border=False, name = "angleDefect", persistent=True) -> Union[Attribute,np.ndarray]:
+def angle_defects(mesh : SurfaceMesh, zero_border: bool = False, name : str = "angleDefect", persistent:bool = True) -> Union[Attribute,np.ndarray]:
     """Computes the angle defect at each vertex, defined as 2*pi minus the sum of angles around the vertex.
 
     Angle defect is an discrete approximation of the gaussian curvature.
     This function relies on the computation of cotangents on the mesh.
     
-    Warning: 
-        Only works for triangulated meshes.
-
     Parameters:
         mesh (SurfaceMesh): the mesh
         zero_border (bool): if set to true, ignores the defect on the boundary of the mesh. Defaults to False.
@@ -121,22 +118,22 @@ def vertex_normals(mesh : SurfaceMesh, name="normals", persistent=True, interpol
 
     
 @allowed_mesh_types(SurfaceMesh)
-def border_normals(mesh : SurfaceMesh, name="borderNormals", persistent: bool = True, dense:bool = False) -> Union[Attribute, SparseAttribute] :
+def border_normals(mesh : SurfaceMesh, name="borderNormals", persistent: bool = True, sparse:bool = True) -> Union[Attribute, SparseAttribute, np.ndarray] :
     """Computes the normal direction of the boundary curve.
 
     Parameters:
         mesh (SurfaceMesh): the mesh
         name (str, optional): Name given to the attribute. Defaults to "borderNormals".
         persistent (bool, optional): If the attribute is persistent (stored in the mesh object) or not. Defaults to True.
-        dense (bool, optional): Is the attribute dense (numpy array) or not (dict). Defaults to True
+        sparse (bool, optional): Is the attribute sparse (dict) or not (array). Defaults to True
 
     Returns:
-        Union[Attribute, SparseAttribute,np.ndarray]: The border normals on vertices (zero for non-boundary vertices)
+        Union[Attribute, SparseAttribute, np.ndarray]: The border normals on vertices (zero for non-boundary vertices)
     """
     if persistent:
-        bnormals = mesh.vertices.create_attribute(name, float, 3, dense=dense)
+        bnormals = mesh.vertices.create_attribute(name, float, 3, sparse=sparse)
     else:
-        bnormals = np.zeros((len(mesh.vertices), 3)) if dense else SparseAttribute(float, 3)
+        bnormals = np.zeros((len(mesh.vertices), 3)) if not sparse else dict()
 
     for v in mesh.boundary_vertices:
         v0 = mesh.connectivity.vertex_to_vertices(v)[0]

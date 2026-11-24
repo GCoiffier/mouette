@@ -11,7 +11,7 @@ def euler_characteristic(mesh : SurfaceMesh) -> int:
     """
     Computes the Euler characteristic of a surface mesh, given as V-E+F
     
-    See https://en.wikipedia.org/wiki/Euler_characteristic
+    See [https://en.wikipedia.org/wiki/Euler_characteristic](https://en.wikipedia.org/wiki/Euler_characteristic)
 
     Args:
         mesh (SurfaceMesh): the mesh

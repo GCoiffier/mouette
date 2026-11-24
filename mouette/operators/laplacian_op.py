@@ -4,7 +4,7 @@ import cmath
 
 from ..geometry import *
 from ..mesh.datatypes import *
-from ..attributes import cotangent
+from ..attributes import cotangent, degree
 from ..config import persistent_intermediate_attributes
 from .adjacency import adjacency_matrix
 
@@ -20,7 +20,11 @@ def graph_laplacian(mesh : Mesh) -> sp.csc_matrix:
     Returns:
         (scipy.sparse.csc_matrix) : the laplacian operator as a sparse matrix
     """
-    return sp.eye(len(mesh.vertices), format="csc") - adjacency_matrix(mesh)
+    if persistent_intermediate_attributes:
+        deg = degree(mesh, persistent=True).as_array()
+    else:
+        deg = degree(mesh, persistent=False)
+    return sp.diags(deg, format="csc", dtype=np.float64) - adjacency_matrix(mesh)
   
 
 @allowed_mesh_types(SurfaceMesh)
@@ -28,7 +32,9 @@ def laplacian(
     mesh : SurfaceMesh, 
     cotan : bool=True,
     connection : "SurfaceConnectionVertices" = None, 
-    order : int=4) -> sp.csc_matrix:
+    order : int = 4,
+    format : str = "csc"
+) -> sp.csc_matrix:
     """Cotan laplacian on vertices.
 
     Parameters:
@@ -36,7 +42,7 @@ def laplacian(
         cotan (bool) : whether to compute real cotan values for more precise discretization or only 0/1 values as a graph laplacian. Defaults to True.
         connection (SurfaceConnectionVertices, optional): For a laplacian on 1-forms, gives the angle in local bases of all adjacent edges. Defaults to None.
         order (int, optional): Order of the parallel transport (useful when computing frame fields). Does nothing if connection is set to None. Defaults to 4.
-
+        format (str, optional): Which format to build the sparse matrix. Supported formats are ["csc", "lil", "csr", "coo"]. Defaults to "csc".
     Returns:
         scipy.sparse.csc_matrix : the Laplacian operator as a sparse matrix
     """
@@ -69,10 +75,15 @@ def laplacian(
             else:
                 rows[_c], cols[_c], coeffs[_c], _c = i, j, -v, _c+1
                 rows[_c], cols[_c], coeffs[_c], _c = j, i, -v, _c+1 
-    
-    mat = sp.csc_matrix((coeffs,(rows,cols)), dtype= (complex if connection else np.float64))
-    return mat
 
+    mat_type = {
+        "csr" : sp.csr_matrix, 
+        "coo" : sp.coo_matrix, 
+        "lil" : sp.lil_matrix, 
+        "csc" : sp.csc_matrix
+    }.get(format, sp.csc_matrix)
+    return mat_type((coeffs,(rows,cols)), dtype= (complex if connection else np.float64))
+  
 ##### For Surface, on faces #####
 
 @allowed_mesh_types(SurfaceMesh)

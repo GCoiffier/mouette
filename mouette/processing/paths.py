@@ -28,7 +28,7 @@ def _check_weight_argument(weights):
 def shortest_path(mesh : Mesh, start : int, targets : list, weights = "length", export_path_mesh = False) -> dict:
     """
     Computes the shortest path from 'start' vertex to all given targets.
-    Uses Dijsktra's algorithm
+    Uses Dijsktra's algorithm.
 
     Parameters:
         mesh (Union[Polyline, SurfaceMesh, VolumeMesh]): The mesh
@@ -206,16 +206,16 @@ def shortest_path_to_vertex_set(mesh : PolyLine, start : int, targets : list, we
 
 
 @forbidden_mesh_types(PointCloud)
-def closest_n_vertices(mesh : SurfaceMesh, start : int, n : int, targets : list, weights = "length", export_path_mesh = False):
-    """Computes a direct path to the first n vertices of the target list. Paths are the ones computed by BFS order, and are not garanteed to be the shortest. This is done so that traversal of the mesh remains local for performance purposes.
+def closest_n_vertices(mesh: SurfaceMesh, start: int, n: int, targets: list, weights = "length", export_path_mesh: bool = False):
+    """Computes a direct path to the first n vertices of the target list. Paths are the ones computed by BFS order, and are not guaranteed to be the shortest. This is done so that traversal of the mesh remains local for performance purposes.
 
     If less than n vertices are provided in the list, will compute the shortest path to all provided targets.
 
     Args:
         mesh (SurfaceMesh): the mesh.
         start (int): Vertex index of starting point in the mesh.
-        n (int): 
-        targets (list): _description_
+        n (int): number of closest vertices to consider.
+        targets (list): list of vertex ids to consider as the potential n closest. If `len(targets)<n`, the function will compute the shortest path to all provided targets.  
         weights (str | dict | Attribute) : provided weights of each edge. Options are:  
             - "one" : uniform weight = 1 for every edge  
             - "length" : use the length of the edge  

@@ -10,7 +10,7 @@ def gradient(mesh: SurfaceMesh, conn: "SurfaceConnectionFaces", as_complex: bool
     """
     Computes the gradient operator, i.e. a |F| x |V| matrix G such that for any scalar function f defined over vertices of a surface mesh, Gf is its gradient inside faces.
 
-    Gf maps to each face of the mesh either a vector of $\mathbb{R}^2$ or a complex number representing the gradient vector inside this face in local base.
+    Gf maps to each face of the mesh either a vector of $\\mathbb{R}^2$ or a complex number representing the gradient vector inside this face in local base.
 
 
     See [https://github.com/GCoiffier/mouette/blob/main/examples/gradient.py](https://github.com/GCoiffier/mouette/blob/main/examples/gradient.py)

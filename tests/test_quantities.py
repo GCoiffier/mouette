@@ -21,7 +21,6 @@ def _make_test_quantity(mesh, attr):
     M.attributes.face_area,
     M.attributes.face_normals,
     M.attributes.face_barycenter,
-    M.attributes.face_circumcenter,
     M.attributes.face_near_border,
     M.attributes.corner_angles,
     M.attributes.cotangent,
@@ -36,6 +35,7 @@ def test_surface_compatible_attributes(s, attr_fun):
 @pytest.mark.parametrize("s", TRI_SURFACES.items())
 @pytest.mark.parametrize("attr_fun", [
     M.attributes.triangle_aspect_ratio,
+    M.attributes.triangle_circumcenter
 ])
 def test_triangulated_surface_compatible_attributes(s, attr_fun):
     name, mesh = s

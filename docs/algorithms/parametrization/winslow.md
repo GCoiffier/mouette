@@ -35,6 +35,7 @@ $\varepsilon$ is chosen during optimization as a decreasing sequence.
     options:
         heading_level: 2
         filters:
+            - "!Mesh"
             - "!PointCloud"
             - "!PolyLine"
             - "!SurfaceMesh"

@@ -91,38 +91,6 @@ def face_barycenter(mesh : SurfaceMesh, name="barycenter", persistent:bool = Tru
         return mesh.faces.register_array_as_attribute(name, bary)
     return bary
 
-@njit(cache=True, parallel=True)
-def _face_circumcenter(V, F):
-    n = F.shape[0]
-    centers = np.empty((n, 3), dtype=float)
-    for i in prange(n):
-        centers[i] = geom.circumcenter(V[F[i,0]], V[F[i,1]], V[F[i,2]])
-    return centers
-
-@allowed_mesh_types(SurfaceMesh, VolumeMesh)
-def face_circumcenter(mesh : SurfaceMesh, name="circumcenter", persistent:bool=True) -> Union[Attribute, np.ndarray]:
-    """
-    Computes the circumcenter point of each triangular face.
-
-    Parameters:
-        mesh (SurfaceMesh): the input mesh
-        name (str, optional): Name given to the attribute. Defaults to "barycenter".
-        persistent (bool, optional): If the attribute is persistent (stored in the mesh object) or not. Defaults to True.
-        dense (bool, optional): Is the attribute dense (numpy array) or not (dict). Defaults to True
-
-    Returns:
-        Union[Attribute, np.ndarray]: one float per face
-
-    Raises:
-        Exception: fails if the mesh is not triangular
-    """
-    if mesh.faces._data.shape[1] != 3:
-         raise Exception("circumcenters can be computed only for triangular faces")
-    centers = _face_circumcenter(mesh.vertices._data, mesh.faces._data)
-    if persistent :
-        return mesh.faces.register_array_as_attribute(name, centers)
-    return centers
-
 
 @allowed_mesh_types(SurfaceMesh)
 def face_near_border(mesh : SurfaceMesh, dist:int = 2, name = "near_border", persistent:bool = True, sparse:bool = True) -> SparseAttribute:
@@ -190,6 +158,39 @@ def triangle_aspect_ratio(mesh : SurfaceMesh, name : str="aspect_ratio", persist
     if persistent :
         return mesh.faces.register_array_as_attribute(name, ratio)
     return ratio
+
+
+@njit(cache=True, parallel=True)
+def _triangle_circumcenter(V, F):
+    n = F.shape[0]
+    centers = np.empty((n, 3), dtype=float)
+    for i in prange(n):
+        centers[i] = geom.circumcenter(V[F[i,0]], V[F[i,1]], V[F[i,2]])
+    return centers
+
+@allowed_mesh_types(SurfaceMesh, VolumeMesh)
+def triangle_circumcenter(mesh : SurfaceMesh, name="circumcenter", persistent:bool=True) -> Union[Attribute, np.ndarray]:
+    """
+    Computes the circumcenter point of each triangular face.
+
+    Parameters:
+        mesh (SurfaceMesh): the input mesh
+        name (str, optional): Name given to the attribute. Defaults to "barycenter".
+        persistent (bool, optional): If the attribute is persistent (stored in the mesh object) or not. Defaults to True.
+        dense (bool, optional): Is the attribute dense (numpy array) or not (dict). Defaults to True
+
+    Raises:
+        Exception: Fails if the mesh is not triangular
+
+    Returns:
+        Union[Attribute, np.ndarray]: one float per face
+    """
+    if mesh.faces._data.shape[1] != 3:
+         raise Exception("circumcenters can be computed only for triangular faces")
+    centers = _triangle_circumcenter(mesh.vertices._data, mesh.faces._data)
+    if persistent :
+        return mesh.faces.register_array_as_attribute(name, centers)
+    return centers
 
 
 @allowed_mesh_types(SurfaceMesh)

@@ -13,7 +13,7 @@ class SurfaceMesh(Mesh):
         vertices (DataContainer): the container for all vertices
         edges (DataContainer): the container for all edges
         faces (DataContainer): the container for all faces
-        face_corners (DataContainer): the container for all corner of faces
+        face_corners (CornerDataContainer): the container for all corner of faces
 
         boundary_edges (np.ndarray): array of all edge indices on the boundary
         interior_edges (np.ndarray): array of all interior edge indices (all edges \\ boundary_edges)
@@ -138,7 +138,7 @@ class SurfaceMesh(Mesh):
         """
         if self._edge_on_border is None:
             self._compute_interior_boundary_edges()
-        return np.arange(len(self.edges))[~self._edge_on_border]
+        return np.flatnonzero(~self._edge_on_border)
 
     @property
     def boundary_edges(self) -> np.ndarray:
@@ -146,7 +146,7 @@ class SurfaceMesh(Mesh):
         """
         if self._edge_on_border is None:
             self._compute_interior_boundary_edges()
-        return np.arange(len(self.edges))[self._edge_on_border]
+        return np.flatnonzero(self._edge_on_border)
 
     @property
     def boundary_vertices(self) -> np.ndarray:
@@ -154,15 +154,15 @@ class SurfaceMesh(Mesh):
         """
         if self._vertex_on_border is None:
             self._compute_interior_boundary_vertices()
-        return np.arange(len(self.vertices))[self._vertex_on_border]
-    
+        return np.flatnonzero(self._vertex_on_border)
+     
     @property
     def interior_vertices(self) -> np.ndarray:
         """Array of indices of all vertices that are **not** on the boundary
         """
         if self._vertex_on_border is None:
             self._compute_interior_boundary_vertices()
-        return np.arange(len(self.vertices))[~self._vertex_on_border]
+        return np.flatnonzero(~self._vertex_on_border)
 
 
     ###### Connectivity ######

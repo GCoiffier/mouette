@@ -332,7 +332,12 @@ class SparseAttribute(_BaseAttribute):
             self._data[key] = value
 
     @property
-    def n_non_default(self):
+    def n_non_default(self) -> int:
+        """Number of values in the attribute's dict. Equal to the number of values for which the attribute does not return the default value.
+
+        Returns:
+            int: the length of the attribute's dict.
+        """
         return len(self._data)
 
     def __delitem__(self, key):
@@ -342,9 +347,6 @@ class SparseAttribute(_BaseAttribute):
         return self.n_elem
 
     def __iter__(self):
-        """
-        Sparse attributes allow to iterate only over non-default elements
-        """
         return self._data.keys().__iter__()
 
     def __array__(self, dtype=None, copy=None):

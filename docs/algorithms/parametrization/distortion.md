@@ -8,6 +8,7 @@ Utilities classes to compute distortions of elements between "real" $xyz$-space 
     options:
         heading_level: 2
         filters:
+            - "!Mesh"
             - "!PointCloud"
             - "!PolyLine"
             - "!SurfaceMesh"

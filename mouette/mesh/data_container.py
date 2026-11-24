@@ -211,7 +211,10 @@ class CornerDataContainer(_BaseDataContainer):
     """
     A `CornerDataContainer` is a variant of a DataContainer for corner elements. It is used for face corners, cell corners and cell faces. 
     
-    Unlike a regular data container that stores a list of simplicial elements, a corner container stores two pieces of information: the associated vertex/face of the corner and the face/cell it belongs to.
+    Unlike a regular data container that stores a single array of simplicial elements, a corner container stores two pieces of information: the associated vertex/face of the corner (in the _elem array) and the face/cell it belongs to (in the _adj) array.
+
+    For example, `cell_corners.element(i)=1` and `cell_corners.adj(i)=42` means that corner `i` belong to cell `42` and is associated with vertex `1`.
+
     """
     def __init__(self, elem:Iterable = None, adj:Iterable = None, attributes : dict = None, id : str = ""):
         super().__init__(attributes, id)

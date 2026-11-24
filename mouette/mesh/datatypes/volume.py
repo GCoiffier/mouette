@@ -9,7 +9,27 @@ from ... import utils
 import numpy as np
 
 class VolumeMesh(Mesh):
+    """A data structure for representing volumetric meshes. At the moment, mouette only support tetrahedral meshes and hexahedral meshes.
+    
+    Attributes:
+        vertices (DataContainer): the container for all vertices
+        edges (DataContainer): the container for all edges
+        faces (DataContainer): the container for all faces
+        face_corners (CornerDataContainer): the container for all corners of faces
+        cells (DataContainer): the container for all cells
+        cell_corners (CornerDataContainer): the container for all corners of cells (in terms of vertices)
+        cell_faces (CornerDataContainer): the container for all corners of cells (in terms of faces)
 
+        boundary_faces (np.ndarray): array of all face indices on the boundary
+        interior_faces (np.ndarray): array of all interior face indices
+        boundary_edges (np.ndarray): array of all edge indices on the boundary
+        interior_edges (np.ndarray): array of all interior edge indices
+        boundary_vertices (np.ndarray): array of all vertex indices on the boundary
+        interior_vertices (np.ndarray): array of all interior vertices indices
+
+        connectivity (_VolumeConnectivity): the connectivity utility class
+        boundary_connectivity (_SurfaceConnectivity): a connectivity utility for the boundary surface mesh. Built only if the `enable_boundary_connectivity()` method is called.
+    """
     def __init__(self,
         vertices : DataContainer,
         edges : DataContainer,
@@ -39,7 +59,7 @@ class VolumeMesh(Mesh):
         self.connectivity = VolumeMesh._Connectivity(self)
 
         # Boundary data
-        self._faces_on_border : np.ndarray[bool] = None
+        self._face_on_border : np.ndarray[bool] = None
         self._edge_on_border : np.ndarray[bool] = None
         self._vertex_on_border : np.ndarray[bool] = None
 
@@ -111,9 +131,9 @@ class VolumeMesh(Mesh):
             return None
 
     def _compute_interior_boundary_faces(self):
-        self._faces_on_border = np.empty(len(self.faces), dtype=bool)
+        self._face_on_border = np.empty(len(self.faces), dtype=bool)
         for F in self.id_faces:
-            self._faces_on_border[F] = self.is_face_on_border(F)
+            self._face_on_border[F] = self.is_face_on_border(F)
 
     def _compute_interior_boundary_vertices(self):
         self._vertex_on_border = np.zeros(len(self.vertices), dtype=bool)
@@ -182,25 +202,17 @@ class VolumeMesh(Mesh):
     def boundary_faces(self) -> np.ndarray:
         """Array of indices of all faces that are on the boundary
         """
-        if self._faces_on_border is None:
+        if self._face_on_border is None:
             self._compute_interior_boundary_faces() 
-        return np.arange(len(self.faces))[self._faces_on_border]
+        return np.flatnonzero(self._face_on_border)
 
     @property
     def interior_faces(self) -> np.ndarray:
         """Array of indices of all faces that are **not** on the boundary
         """
-        if self._faces_on_border is None :
-            self._compute_interior_boundary_faces() 
-        return np.arange(len(self.faces))[~self._faces_on_border]
-
-    @property
-    def interior_edges(self) -> np.ndarray:
-        """Array of indices of all edges that are **not** on the boundary
-        """
-        if self._edge_on_border is None:
-            self._compute_interior_boundary_edges()
-        return np.arange(len(self.edges))[~self._edge_on_border]
+        if self._face_on_border is None :
+            self._compute_interior_boundary_faces()
+        return np.flatnonzero(~self._face_on_border)
 
     @property
     def boundary_edges(self) -> np.ndarray:
@@ -209,6 +221,14 @@ class VolumeMesh(Mesh):
         if self._edge_on_border is None:
             self._compute_interior_boundary_edges()
         return np.arange(len(self.edges))[self._edge_on_border]
+    
+    @property
+    def interior_edges(self) -> np.ndarray:
+        """Array of indices of all edges that are **not** on the boundary
+        """
+        if self._edge_on_border is None:
+            self._compute_interior_boundary_edges()
+        return np.flatnonzero(~self._edge_on_border)
 
     @property
     def boundary_vertices(self) -> np.ndarray:
@@ -216,7 +236,7 @@ class VolumeMesh(Mesh):
         """
         if self._vertex_on_border is None:
             self._compute_interior_boundary_vertices()
-        return np.arange(len(self.vertices))[self._vertex_on_border]
+        return np.flatnonzero(self._vertex_on_border)
     
     @property
     def interior_vertices(self) -> np.ndarray:
@@ -224,7 +244,7 @@ class VolumeMesh(Mesh):
         """
         if self._vertex_on_border is None:
             self._compute_interior_boundary_vertices()
-        return np.arange(len(self.vertices))[~self._vertex_on_border]
+        return np.flatnonzero(~self._vertex_on_border)
 
 
 
@@ -602,6 +622,9 @@ class VolumeMesh(Mesh):
                 b2m_edge (dict): boundary -> volume mesh indirection for edges
                 b2m_face (dict): boundary -> volume mesh indirection for faces
 
+                complete_mesh (VolumeMesh): reference to the main volume mesh
+                mesh (SurfaceMesh): boundary mesh of the volume mesh
+
             """
             self.complete_mesh = master
 
@@ -666,30 +689,69 @@ class VolumeMesh(Mesh):
         
         ##### Vertex to elements #####
 
-        def vertex_to_vertices(self, V : int):
+        def vertex_to_vertices(self, V : int) -> list:
+            """
+            Neighborhood of vertex `V` in terms of vertices.
+
+            Args:
+                V (int): vertex id
+
+            Returns:
+                list: list of vertices `W` such that `(V,W)` is a valid edge in the mesh.
+            """
             Vb = self.m2b_vertex.get(V,None)
             if Vb is None: return []
             return [self.b2m_vertex[_v] for _v in super().vertex_to_vertices(Vb)]
         
-        def vertex_to_edges(self, V : int) :
+        def vertex_to_edges(self, V : int) -> list:
+            """
+            Neighborhood of vertex `V` in terms of edges.
+
+            Args:
+                V (int): vertex id
+
+            Returns:
+                list: list of edges E such that V belongs to E.
+            """
             Vb = self.m2b_vertex.get(V,None)
             if Vb is None: return []
             edges = [self.edge_id(Vb,Wb) for Wb in super().vertex_to_vertices(Vb)]
             return [self.b2m_edge[e] for e in edges]
 
-        def vertex_to_faces(self, V):
+        def vertex_to_faces(self, V) -> list:
+            """
+            Neighborhood of vertex `V` in terms of faces.
+
+            Args:
+                V (int): vertex id
+
+            Returns:
+                list: list of faces `F` such that `V` is a vertex of `F`.
+            """
             Vb = self.m2b_vertex.get(V,None)
             if Vb is None: return
             return [self.b2m_face[f] for f in super().vertex_to_faces(Vb)]
             
         ##### Faces to elements #####
 
-        def face_to_vertices(self, F):
+        def face_to_vertices(self, F) -> list:
+            """
+            Neighborhood of face `F` in terms of vertices.
+
+            Note:
+                Equivalent to `mesh.faces[F]`
+
+            Args:
+                F (int): face id
+
+            Returns:
+                list: list of vertices `V` such that `V` is a vertex of `F`.
+            """
             Fb = self.m2b_face.get(F,None)
             if Fb is None : return []
             return list(self.mesh.faces[Fb])
 
-        def in_face_index(self, F, V):
+        def in_face_index(self, F, V) -> int|None:
             """Index of vertex V in face F. None if V is not in face F
 
             Parameters:
@@ -703,12 +765,30 @@ class VolumeMesh(Mesh):
             if Fb is None or Vb is None : return None
             return super().in_face_index(Fb,Vb)
         
-        def face_to_edges(self, F):
+        def face_to_edges(self, F) -> list:
+            """
+            List of edges that bound face `F`.
+
+            Args:
+                F (int): face id
+
+            Returns:
+                list: list of edges `E` such that `E` is a boundary edge of face `F`
+            """
             Fb = self.m2b_face.get(F,None)
             if Fb is None: return []
             return  [self.b2m_edge[_e] for _e in super().face_to_edges(Fb)]
 
-        def face_to_faces(self, F):
+        def face_to_faces(self, F) -> list:
+            """
+            List of faces that are adjacent to face `F`
+
+            Args:
+                F (int): face id
+
+            Returns:
+                list: list of faces `G` that are adjacent to `F`
+            """
             Fb = self.m2b_face.get(F,None)
             if Fb is None: return []
             return [self.b2m_face[_f] for _f in super().face_to_faces(Fb)]

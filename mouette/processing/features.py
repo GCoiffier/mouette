@@ -31,9 +31,9 @@ class FeatureEdgeDetector(Worker):
         Attributes:
             feature_vertices (set): indices of the vertices that are adjacent to at least one feature edge
             feature_edges (set): indices of feature edges
-            feature_degree (Attribute): number of feature edges each vertex is adjacent to
+            feature_degree (SparseAttribute): number of feature edges each vertex is adjacent to
             local_feat_edges (dict): features edges in the neighborhood of each vertex (in the order of `mesh.connectivity.vertex_to_edges`)
-            corners (Attribute): the order of each detected vertex corners
+            corners (SparseAttribute): the order of each detected vertex corners
         """
         self._feature_graph : PolyLine = None
         self._corner_pc : PointCloud = None

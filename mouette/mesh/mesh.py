@@ -10,18 +10,7 @@ def load(filename: str, dim: int = None, raw: bool = False) -> Mesh:
     """
     Loads a Mesh object from a file on the disk.
 
-    Supported file formats are:
-    
-    - wavefront (.obj)  
-    - medit (.mesh)  
-    - geogram (.geogram_ascii)
-    - ply  
-    - stl  
-    - vtk
-    - msh
-    - off  
-    - tet  
-    - xyz
+    Supported file formats are: wavefront (.obj), medit (.mesh), geogram (.geogram_ascii), ply, stl, vtk, msh, off, tet, xyz.
 
     Parameters:
         filename (str):  the path of the file
@@ -36,7 +25,7 @@ def load(filename: str, dim: int = None, raw: bool = False) -> Mesh:
     """
     rawdata : RawMeshData = read_by_extension(filename)
     if raw: return rawdata
-    return rawdata.instantiate()
+    return rawdata.instantiate(dim)
 
 
 def from_arrays(
@@ -48,10 +37,10 @@ def from_arrays(
     """Creates a mesh object from numpy arrays.
 
     Args:
-        V (np.ndarray): vertex coordinates. SHould have shape |V|*3 or |V|*2. If shape is |V|*2, the array is padded so that z=0.
-        E (np.ndarray, optional): Edge indices (shape |E|*2). Defaults to None.
-        F (np.ndarray, optional): Face indices (shape |F|*n for n-regular faces). Defaults to None.
-        C (np.ndarray, optional): Cell indices (shape |C|*n for n-regular cells). Defaults to None.
+        V (np.ndarray): vertex coordinates. SHould have shape (nV,3) or (nV,2). If shape is (nV,2), the array is padded so that z=0.
+        E (np.ndarray, optional): Edge indices (shape (nE,2)). Defaults to None.
+        F (np.ndarray, optional): Face indices (shape (nF,k) for k-regular faces). Defaults to None.
+        C (np.ndarray, optional): Cell indices (shape (nC,k) for k-regular cells). Defaults to None.
 
     Note:
         The function also accepts list of lists or any 2D iterable as input, though they will first be converted to numpy arrays.
@@ -91,18 +80,7 @@ def from_arrays(
 def save(mesh : Mesh, filename: str) -> None:
     """ Saves the mesh data into a file.
 
-    Supported file formats are:
-    
-    - wavefront (.obj)  
-    - medit (.mesh)  
-    - geogram (.geogram_ascii)
-    - ply  
-    - stl  
-    - vtk
-    - msh
-    - off  
-    - tet  
-    - xyz
+    Supported file formats are: wavefront (.obj), medit (.mesh), geogram (.geogram_ascii), ply, stl, vtk, msh, off, tet, xyz.
 
     Parameters:
         filename (str): The output file path
@@ -166,11 +144,11 @@ def copy(mesh : Mesh, copy_attributes=False, copy_connectivity=False) -> Mesh:
     return copy_mesh
 
 
-def merge(mesh_list : list) -> Mesh:
+def merge(mesh_list : list[Mesh]) -> Mesh:
     """Merges a list of independents meshes as a unique mesh.
 
     Parameters:
-        mesh_list (list): a list of meshes. If empty, this function returns None
+        mesh_list (list[Mesh]): a list of meshes. If empty, this function returns None
 
     Raises:
         Exception: fails if provided meshes are not of the same type (i.e. cannot merge a PointCloud with a SurfaceMesh).

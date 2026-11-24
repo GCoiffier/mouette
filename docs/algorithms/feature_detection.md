@@ -27,6 +27,7 @@ This fills the various container attributes that can be accessed in the `Feature
 :::mouette.processing.features
     options:
         filters:
+        - "!Mesh"
         - "!PointCloud"
         - "!PolyLine"
         - "!SurfaceMesh"

@@ -18,9 +18,10 @@ M.mesh.save(tutte.flat_mesh, "tutte_flat.obj")
     options:
         heading_level: 3
         filters:
-        - "!PointCloud"
-        - "!PolyLine"
-        - "!SurfaceMesh"
-        - "!VolumeMesh"
-        - "!check_argument"
-        - "!BoundaryMode"
+            - "!Mesh"
+            - "!PointCloud"
+            - "!PolyLine"
+            - "!SurfaceMesh"
+            - "!VolumeMesh"
+            - "!check_argument"
+            - "!BoundaryMode"

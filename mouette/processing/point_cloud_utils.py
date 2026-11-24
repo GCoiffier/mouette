@@ -50,6 +50,10 @@ class PointCloudNormalEstimator(Worker):
         Keyword Args:
             normal_attribute_name (str): The name of the attribute in which normals are stored. Ignored if save_on_pc is set to False. Defaults to "normals".
             curvature_attribute_name (str): The name of the attribute in which the curvature estimation is stored. Ignored if save_on_pc is set to False. Defaults to "curvature".
+        
+        Attributes:
+            normals (Attribute): the attribute containing the normals per point. If `save_on_pc` is set to False, is simply a (N,3)-shaped numpy array.
+            curvature (Attribute): the attribute containing the curvature data per point. If `save_on_pc` is set to False, is simply a (N,)-shaped numpy array.
         """
         super().__init__("PCNormalEstimation", verbose)
         self._n_neighbors : int = n_neighbors
