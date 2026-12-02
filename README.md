@@ -34,7 +34,7 @@ my_f_attribute = mesh.faces.create_attribute("my_attribute", 2, int) # an attrib
 m_f_attribute[2] = [1,3]
 ```
 
-Attributes can store booleans, integers, floating-point numbers, complex numbers and strings, using the provided python types `bool`, `int`, `float`, `complex` and `str`.
+Attributes can store booleans, integers, floating-point numbers and complex numbers, using the provided python types `bool`, `int`, `float` and `complex`.
 
 #### Call geometry processing algorithms
 
