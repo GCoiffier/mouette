@@ -1,34 +1,27 @@
 import mouette as M
+import numpy as np
 
 ### Point Clouds ###
 
 def pc_sample1():
-    m = M.mesh.PointCloud()
-    m.vertices += [
-        M.Vec(0., 0., 0.),
-        M.Vec(1., 0., 0.),
-        M.Vec(0., 1., 0.),
-        M.Vec(0., 0., 1.),
-    ]
-    return m
-
-def pc_random10():
-    m = M.mesh.PointCloud()
-    m.vertices += [
-        M.Vec.random(3) for _ in range(10)
-    ]
-    return m
+    return M.mesh.from_arrays([
+        [0., 0., 0.],
+        [1., 0., 0.],
+        [0., 1., 0.],
+        [0., 0., 1.],
+    ])
 
 def pc_grid():
-    m = M.mesh.PointCloud()
+    V = []
     for x in range(5):
         for y in range(5):
             for z in range(5):
-                m.vertices.append(M.Vec(float(x), float(y), float(z)))
-    return m
+                V.append([float(x), float(y), float(z)])
+    return M.mesh.from_arrays(V)
 
-point_clouds = [
-    pc_sample1(),
-    pc_random10(),
-    pc_grid()
-]
+POINT_CLOUDS = {
+    "pc1"           : pc_sample1(),
+    "pc_random10"   : M.mesh.from_arrays(np.random.random((10,3))),
+    "pc_random1000" : M.mesh.from_arrays(np.random.random((1000,3))),
+    "pc_grid_5^3"   : pc_grid()
+}

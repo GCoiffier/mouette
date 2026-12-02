@@ -3,8 +3,7 @@ from scipy.spatial import KDTree
 from enum import Enum
 
 from ..mesh.datatypes import *
-from ..mesh.mesh_data import RawMeshData
-from ..mesh.mesh_attributes import ArrayAttribute
+from ..mesh.mesh_attributes import Attribute
 from .worker import Worker
 from .. import geometry as geom
 from ..geometry import Vec
@@ -51,6 +50,10 @@ class PointCloudNormalEstimator(Worker):
         Keyword Args:
             normal_attribute_name (str): The name of the attribute in which normals are stored. Ignored if save_on_pc is set to False. Defaults to "normals".
             curvature_attribute_name (str): The name of the attribute in which the curvature estimation is stored. Ignored if save_on_pc is set to False. Defaults to "curvature".
+        
+        Attributes:
+            normals (Attribute): the attribute containing the normals per point. If `save_on_pc` is set to False, is simply a (N,3)-shaped numpy array.
+            curvature (Attribute): the attribute containing the curvature data per point. If `save_on_pc` is set to False, is simply a (N,)-shaped numpy array.
         """
         super().__init__("PCNormalEstimation", verbose)
         self._n_neighbors : int = n_neighbors
@@ -62,8 +65,8 @@ class PointCloudNormalEstimator(Worker):
         self._compute_curvature : bool = compute_curvature
         
         self.pc : PointCloud = None
-        self.normals : ArrayAttribute = None
-        self.curvature : ArrayAttribute = None
+        self.normals : Attribute = None
+        self.curvature : Attribute = None
 
     def clear(self):
         self.pc = None
@@ -78,7 +81,7 @@ class PointCloudNormalEstimator(Worker):
             P2 = self.pc.vertices[i] + scale * self.normals[i]
             pl.vertices += [P1, P2]
             pl.edges.append((2*i,2*i+1))
-        return PolyLine(pl)
+        return pl.instantiate(1)
 
     @allowed_mesh_types(PointCloud)
     def run(self, point_cloud : PointCloud, **kwargs):
@@ -97,8 +100,8 @@ class PointCloudNormalEstimator(Worker):
         _,KNN = kdtree.query(points, self._n_neighbors+1)
 
         if self._save_on_pc:
-            self.normals = point_cloud.vertices.create_attribute(self._normal_attr_name, float, 3, dense=True)
-            self.curvature = point_cloud.vertices.create_attribute(self._curvature_attr_name, float, 1, dense=True)
+            self.normals = point_cloud.vertices.create_attribute(self._normal_attr_name, float, 3)
+            self.curvature = point_cloud.vertices.create_attribute(self._curvature_attr_name, float, 1)
         else:
             self.normals = np.zeros((len(point_cloud.vertices), 3))
             self.curvature = np.zeros(len(point_cloud.vertices))

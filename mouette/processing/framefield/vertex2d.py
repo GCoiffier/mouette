@@ -1,6 +1,5 @@
 from .base import FrameField
-from ...mesh.mesh_attributes import ArrayAttribute, Attribute, Attribute
-from ...mesh.mesh_data import RawMeshData
+from ...mesh.mesh_attributes import Attribute, SparseAttribute, SparseAttribute
 from ...mesh.datatypes import *
 from ... import operators, utils, attributes, processing
 from ...utils import maths
@@ -43,11 +42,11 @@ class _BaseFrameField2DVertices(FrameField):
 
         self.smooth_normals : bool = kwargs.get("smooth_normals", True) # controls which direction to lock on features and boundary (average of features or first one)
 
-        self.vnormals : ArrayAttribute = None # local basis Z vector (normal)
+        self.vnormals : Attribute = None # local basis Z vector (normal)
 
-        self.angles : Attribute = None # angles of every triangle corner
-        self.defect : Attribute = None # sum of angles around a vertex (/!\ not 'real' defect which is 2*pi - this)
-        self.cot : Attribute = None
+        self.angles : SparseAttribute = None # angles of every triangle corner
+        self.defect : SparseAttribute = None # sum of angles around a vertex (/!\ not 'real' defect which is 2*pi - this)
+        self.cot : SparseAttribute = None
 
         self.var = np.zeros(len(self.mesh.vertices), dtype=complex)
 
@@ -56,7 +55,7 @@ class _BaseFrameField2DVertices(FrameField):
         self.cot = attributes.cotangent(self.mesh) # re-uses angle attribute
         self.vnormals = attributes.vertex_normals(self.mesh, interpolation="angle") # re-uses angle attribute
         # build defects from angles: 
-        self.defect = ArrayAttribute(float, len(self.mesh.vertices))
+        self.defect = Attribute(float, len(self.mesh.vertices))
         for iC, C in enumerate(self.mesh.face_corners):
             self.defect[C] = self.defect[C] + self.angles[iC]
         if self.feat is None:
@@ -138,10 +137,7 @@ class _BaseFrameField2DVertices(FrameField):
             edge_rot[(B,A)] = -angles[i_angle]
             edge_rot_attr[ie] = -angles[i_angle]
 
-        if self.mesh.faces.has_attribute(singul_attr_name):
-            singuls = self.mesh.faces.get_attribute(singul_attr_name)
-        else:
-            singuls = self.mesh.faces.create_attribute(singul_attr_name, int)
+        singuls = self.mesh.faces.create_attribute(singul_attr_name, int, sparse=True)
         for id_face,(A,B,C) in enumerate(self.mesh.faces):
             angle = 0
             for u,v in [(A,B), (B,C), (C,A)]:
@@ -160,7 +156,7 @@ class _BaseFrameField2DVertices(FrameField):
             PolyLine: the frame field as a mesh object
         """
         self._check_init()
-        FFMesh = RawMeshData()
+        raw = RawMeshData()
         L = attributes.mean_edge_length(self.mesh)/3
         n = self.order + 1
         for id_vertex, P in enumerate(self.mesh.vertices):
@@ -171,17 +167,18 @@ class _BaseFrameField2DVertices(FrameField):
                 angle = cmath.phase(self.var[id_vertex])
                 r = geom.rotate_around_axis(E, N, angle)
                 p = P + L*r
-                FFMesh.vertices += [P, p]
-                FFMesh.edges.append((2*id_vertex, 2*id_vertex+1))
+                raw.vertices += [P, p]
+                raw.edges.append((2*id_vertex, 2*id_vertex+1))
             else:
                 # Representation of the whole frame
                 angle = cmath.phase(self.var[id_vertex])/self.order
                 cmplx = [geom.rotate_around_axis(E, N, angle + 2*k*pi/self.order) for k in range(self.order)]
                 pts = [P + abs(self.var[id_vertex])*L*r for r in cmplx]
-                FFMesh.vertices.append(P)
-                FFMesh.vertices += pts
-                FFMesh.edges += [(n*id_vertex, n*id_vertex+k) for k in range(1,n)]
-        return PolyLine(FFMesh)
+                raw.vertices.append(P)
+                raw.vertices += pts
+                raw.edges += [(n*id_vertex, n*id_vertex+k) for k in range(1,n)]
+        return raw.instantiate()
+
 
 class FrameField2DVertices(_BaseFrameField2DVertices):
     """
@@ -344,7 +341,7 @@ class TrivialConnectionVertices(_BaseFrameField2DVertices):
     @allowed_mesh_types(SurfaceMesh)
     def __init__(self, 
         supporting_mesh : SurfaceMesh, 
-        singus_indices:Attribute, 
+        singus_indices:SparseAttribute, 
         order:int = 4, 
         verbose:bool=True,
         **kwargs):

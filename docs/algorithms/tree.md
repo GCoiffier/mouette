@@ -2,7 +2,8 @@
 title: "Mesh Traversals"
 ---
 
-#### Usage
+Traversals of meshes are done using tree structure. These allows to visit every element of a mesh by walking over adjacent elements.
+
 ```python
 
 data = M.mesh.load("my/super/data.mesh")

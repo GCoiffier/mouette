@@ -37,7 +37,7 @@ class CellSpanningTree(SpanningTree):
         queue = deque()
 
         def put_neighbours_in_queue(c):
-            for F in self.mesh.connectivity.cell_to_face(c):
+            for F in self.mesh.connectivity.cell_to_faces(c):
                 if F in self.forbidden_faces: continue
                 c2 = self.mesh.connectivity.other_face_side(c,F)
                 if c2 is not None and not seen[c2]:
@@ -70,7 +70,7 @@ class CellSpanningTree(SpanningTree):
         Returns:
             PolyLine: the tree
         """
-        output = PolyLine()
+        output = RawMeshData()
         if self.mesh.faces.has_attribute("barycenter"):
             bary = self.mesh.cells.attribute("barycenter")
         else:
@@ -79,7 +79,7 @@ class CellSpanningTree(SpanningTree):
             output.vertices.append(bary[iC])
             if self.parent[iC] is not None:
                 output.edges.append([iC, self.parent[iC]])
-        return output
+        return output.instantiate(1)
 
 class CellSpanningForest(SpanningForest):
     """A spanning forest that runs between cells. 

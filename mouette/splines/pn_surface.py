@@ -1,7 +1,7 @@
 import numpy as np
 from ..mesh.datatypes import *
 from ..mesh.mesh import from_arrays, merge
-from ..mesh.mesh_data import RawMeshData, DataContainer
+from ..mesh.data_container import DataContainer
 from ..attributes import vertex_normals
 from ..geometry import Vec
 from .. import utils
@@ -17,11 +17,11 @@ class _PnTriangulation(ABC):
 
     @classmethod
     def from_P1_mesh(cls, mesh: SurfaceMesh):
-        return
+        raise NotImplementedError
     
     @abstractmethod
     def rasterize(self, res: int = 10):
-        return
+        raise NotImplementedError
     
     @property
     def id_nodes(self):
@@ -91,7 +91,7 @@ class P2Triangulation(_PnTriangulation):
     def node_order(self):
         if not self.nodes.has_attribute("order"):
             # Compute node order
-            node_order = self.nodes.create_attribute("order",int, dense=True)
+            node_order = self.nodes.create_attribute("order",int, sparse=True)
             for A0,A1,A2,A3,A4,A5 in self.faces:
                 node_order[A0] = 1
                 node_order[A1] = 1
@@ -349,4 +349,4 @@ class P3Triangulation(_PnTriangulation):
                     out.faces.append([f_ind+x for x in (ij_to_p(i,j), ij_to_p(i+1,j), ij_to_p(i,j+1))])
                     if j<res-2-i:
                         out.faces.append([f_ind+x for x in (ij_to_p(i+1,j), ij_to_p(i+1,j+1), ij_to_p(i,j+1))])
-        return SurfaceMesh(out)
+        return out.instantiate(2)

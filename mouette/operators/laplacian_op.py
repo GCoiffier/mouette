@@ -4,7 +4,9 @@ import cmath
 
 from ..geometry import *
 from ..mesh.datatypes import *
-from ..attributes import cotangent
+from ..attributes import cotangent, degree
+from ..config import persistent_intermediate_attributes
+from .adjacency import adjacency_matrix
 
 ##### For Surface, on vertices #####
 
@@ -16,34 +18,23 @@ def graph_laplacian(mesh : Mesh) -> sp.csc_matrix:
         mesh (Mesh): the input mesh
 
     Returns:
-        (scipy.sparse.coo_matrix) : the laplacian operator as a sparse matrix
+        (scipy.sparse.csc_matrix) : the laplacian operator as a sparse matrix
     """
-    n = len(mesh.vertices)
-    m = len(mesh.edges)
-    ncoeffs = 2*m+n
-    data, rows, cols = np.zeros(ncoeffs),np.zeros(ncoeffs, dtype=int),np.zeros(ncoeffs, dtype=int)
-    
-    def add(k, i, j, x):
-        data[k] = x
-        rows[k] = i
-        cols[k] = j
-        return k+1
-
-    k = 0
-    for l in mesh.id_vertices:
-        adj = mesh.connectivity.vertex_to_vertices(l)
-        k = add(k,l,l,len(adj))
-        for b in adj:
-            k = add(k, l, b, -1)
-    return sp.csc_matrix((data, (rows,cols)), shape=(n,n))
-
+    if persistent_intermediate_attributes:
+        deg = degree(mesh, persistent=True).as_array()
+    else:
+        deg = degree(mesh, persistent=False)
+    return sp.diags(deg, format="csc", dtype=np.float64) - adjacency_matrix(mesh)
+  
 
 @allowed_mesh_types(SurfaceMesh)
 def laplacian(
     mesh : SurfaceMesh, 
     cotan : bool=True,
     connection : "SurfaceConnectionVertices" = None, 
-    order : int=4) -> sp.csc_matrix:
+    order : int = 4,
+    format : str = "csc"
+) -> sp.csc_matrix:
     """Cotan laplacian on vertices.
 
     Parameters:
@@ -51,7 +42,7 @@ def laplacian(
         cotan (bool) : whether to compute real cotan values for more precise discretization or only 0/1 values as a graph laplacian. Defaults to True.
         connection (SurfaceConnectionVertices, optional): For a laplacian on 1-forms, gives the angle in local bases of all adjacent edges. Defaults to None.
         order (int, optional): Order of the parallel transport (useful when computing frame fields). Does nothing if connection is set to None. Defaults to 4.
-
+        format (str, optional): Which format to build the sparse matrix. Supported formats are ["csc", "lil", "csr", "coo"]. Defaults to "csc".
     Returns:
         scipy.sparse.csc_matrix : the Laplacian operator as a sparse matrix
     """
@@ -68,7 +59,7 @@ def laplacian(
     cols = np.zeros(n_coeffs, dtype=np.int32)
     coeffs = np.zeros(n_coeffs, dtype=(complex if connection else np.float64))
     _c = 0
-    
+
     for iT, (p,q,r) in enumerate(mesh.faces):
         if cotan:
             a,b,c = (cot[mesh.connectivity.vertex_to_corner_in_face(_v,iT)]/2 for _v in (p,q,r))
@@ -84,10 +75,15 @@ def laplacian(
             else:
                 rows[_c], cols[_c], coeffs[_c], _c = i, j, -v, _c+1
                 rows[_c], cols[_c], coeffs[_c], _c = j, i, -v, _c+1 
-    
-    mat = sp.csc_matrix((coeffs,(rows,cols)), dtype= (complex if connection else np.float64))
-    return mat
 
+    mat_type = {
+        "csr" : sp.csr_matrix, 
+        "coo" : sp.coo_matrix, 
+        "lil" : sp.lil_matrix, 
+        "csc" : sp.csc_matrix
+    }.get(format, sp.csc_matrix)
+    return mat_type((coeffs,(rows,cols)), dtype= (complex if connection else np.float64))
+  
 ##### For Surface, on faces #####
 
 @allowed_mesh_types(SurfaceMesh)
@@ -99,6 +95,9 @@ def cotan_edge_diagonal(mesh : SurfaceMesh, inverse:bool=True) -> sp.csc_matrix:
 
     where a_e and b_e are the opposite angles in adjacent triangles of edge e.
 
+    Raises:
+        Exception: fails if the mesh is not triangular
+
     Args:
         mesh (SurfaceMesh): input mesh
         inverse (bool): whether to compute M or M^-1 (all coefficients on the diagonal inverted)
@@ -108,9 +107,9 @@ def cotan_edge_diagonal(mesh : SurfaceMesh, inverse:bool=True) -> sp.csc_matrix:
     """
     m = len(mesh.edges)
     if mesh.face_corners.has_attribute("cotan"):
-        cotan = mesh.face_corners.get_attribute("cotan")
+        cotan = mesh.face_corners.get_attribute("cotan").as_array()
     else:
-        cotan = cotangent(mesh)
+        cotan = cotangent(mesh, persistent=persistent_intermediate_attributes)
     coeffs = np.zeros(m)
     for ie,(u,v) in enumerate(mesh.edges):
         T1,uT1,vT1 = mesh.connectivity.direct_face(u,v,True)

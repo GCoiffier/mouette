@@ -1,5 +1,6 @@
-from ..mesh_data import RawMeshData
-from ..mesh_attributes import Attribute
+import numpy as np
+
+from ..data_container import DataContainer, CornerDataContainer
 from .base import Mesh
 from .linear import PolyLine
 from ... import utils
@@ -12,31 +13,28 @@ class SurfaceMesh(Mesh):
         vertices (DataContainer): the container for all vertices
         edges (DataContainer): the container for all edges
         faces (DataContainer): the container for all faces
-        face_corners (DataContainer): the container for all corner of faces
+        face_corners (CornerDataContainer): the container for all corner of faces
 
-        boundary_edges (list): list of all edge indices on the boundary
-        interior_edges (list): list of all interior edge indices (all edges \\ boundary_edges)
-        boundary_vertices (list): list of all vertex indices on the boundary
-        interior_vertices (list): list of all interior verticex indices (all vertices \\ boundary_vertices)
+        boundary_edges (np.ndarray): array of all edge indices on the boundary
+        interior_edges (np.ndarray): array of all interior edge indices (all edges \\ boundary_edges)
+        boundary_vertices (np.ndarray): array of all vertex indices on the boundary
+        interior_vertices (np.ndarray): array of all interior vertices indices (all vertices \\ boundary_vertices)
 
         connectivity (_SurfaceConnectivity): the connectivity utility class
     """
 
-    def __init__(self, data : RawMeshData = None):
-        Mesh.__init__(self, 2, data)
+    def __init__(self, vertices : DataContainer, edges : DataContainer, faces : DataContainer, face_corners : CornerDataContainer):
+        vertices = vertices or DataContainer(id="vertices")
+        edges = edges or DataContainer(id="edges")
+        faces = faces or DataContainer(id="faces")
+        face_corners = face_corners or CornerDataContainer(id="face_corners")
+        Mesh.__init__(self, vertices=vertices, edges=edges, faces=faces, face_corners=face_corners)
 
         self.connectivity = SurfaceMesh._Connectivity(self)
 
         # Boundary data
-        self._boundary_edges : list = None
-        self._interior_edges : list = None
-
-        self._is_vertex_on_border : Attribute = None
-        self._boundary_vertices : list = None
-        self._interior_vertices : list = None
-
-        self._is_triangular : bool = None
-        self._is_quad : bool = None
+        self._edge_on_border : np.ndarray[bool] = None
+        self._vertex_on_border : np.ndarray[bool] = None
 
     def __str__(self):
         out = "mouette.mesh.SurfaceMesh object\n"
@@ -73,38 +71,6 @@ class SurfaceMesh(Mesh):
         """
         return range(len(self.face_corners))
 
-    def ith_vertex_of_face(self, fid: int, i: int) -> int:
-        """
-        helper function to get the i-th vertex of a face, i.e. `self.faces[fid][i]`
-
-        Args:
-            fid (int): face id
-            i (int): vertex id in face. Should be 0 <= vid < len(face)
-
-        Returns:
-            int: the id of the i-th vertex in face `fid` (`self.faces[fid][i]`)
-        """
-        return self.faces[fid][i]
-
-    def pt_of_face(self, fid:int):
-        """
-        point coordinates of vertices of face `fid`
-
-        Args:
-            fid (int): face id
-
-        Returns:
-            Iterable: iterator of Vec objects representing point coordinates of vertices
-        """
-        return (self.vertices[_v] for _v in self.faces[fid])
-
-    def _compute_mesh_type(self):
-        self._is_triangular = True
-        self._is_quad = True
-        for f in self.faces:
-            self._is_triangular = self._is_triangular and len(f)==3
-            self._is_quad = self._is_quad and len(f)==4
-
     def is_triangular(self) -> bool:
         """
         Checks if the mesh is a triangulation
@@ -112,9 +78,7 @@ class SurfaceMesh(Mesh):
         Returns:
             bool: True if the mesh is triangular (all faces are triangles)
         """
-        if self._is_triangular is None:
-            self._compute_mesh_type()
-        return self._is_triangular
+        return self.faces._data.shape[1] == 3
 
     def is_quad(self) -> bool:
         """
@@ -123,48 +87,22 @@ class SurfaceMesh(Mesh):
         Returns:
             bool: True if the mesh is quadrangular (all faces are quad)
         """
-        if self._is_quad is None:
-            self._compute_mesh_type()
-        return self._is_quad
+        return self.faces._data.shape[1] == 4
 
-    def clear_boundary_data(self):
-        """
-        Clear all boundary data.
-        Next call to a boundary/interior container or method will recompute everything
-        """
-        self._boundary_edges : list = None
-        self._interior_edges : list = None
-
-        self._is_vertex_on_border : Attribute = None 
-        self._boundary_vertices : set = None
-        self._interior_vertices : set = None
 
     ##### Accessors for boundary and exterior ######
 
     def _compute_interior_boundary_edges(self):
-        self._interior_edges = []
-        self._boundary_edges = []
+        self._edge_on_border = np.zeros(len(self.edges), dtype=bool)
         for e,(u,v) in enumerate(self.edges):
-            if self.is_edge_on_border(u,v):
-                self._boundary_edges.append(e)
-            else:
-                self._interior_edges.append(e)
+            self._edge_on_border[e] = self.is_edge_on_border(u,v)
     
     def _compute_interior_boundary_vertices(self):
-        self._boundary_vertices = set()
-        self._is_vertex_on_border = self.vertices.create_attribute("border", bool)
+        self._vertex_on_border = np.zeros(len(self.vertices), dtype=bool)
         for e in self.boundary_edges:
             a,b = self.edges[e]
-            self._is_vertex_on_border[a] = True
-            self._is_vertex_on_border[b] = True
-            self._boundary_vertices.add(a)
-            self._boundary_vertices.add(b)
-        self._boundary_vertices = list(self.boundary_vertices)
-        
-        self._interior_vertices = []
-        for x in self.id_vertices:
-            if not self._is_vertex_on_border[x]:
-                self._interior_vertices.append(x)
+            self._vertex_on_border[a] = True
+            self._vertex_on_border[b] = True
 
     def is_edge_on_border(self, u:int, v:int) -> bool:
         """
@@ -190,33 +128,42 @@ class SurfaceMesh(Mesh):
         Returns:
             bool: whether vertex `u` is a boundary vertex or not.
         """
-        if self._is_vertex_on_border is None:
+        if self._vertex_on_border is None:
             self._compute_interior_boundary_vertices()
-        return self._is_vertex_on_border[u]
+        return self._vertex_on_border[u]
 
     @property
-    def interior_edges(self) -> list:
-        if self._interior_edges is None:
+    def interior_edges(self) -> np.ndarray:
+        """Array of indices of all edges that are **not** on the boundary
+        """
+        if self._edge_on_border is None:
             self._compute_interior_boundary_edges()
-        return self._interior_edges
+        return np.flatnonzero(~self._edge_on_border)
 
     @property
-    def boundary_edges(self) -> list:
-        if self._boundary_edges is None:
+    def boundary_edges(self) -> np.ndarray:
+        """Array of indices of all edges that are on the boundary
+        """
+        if self._edge_on_border is None:
             self._compute_interior_boundary_edges()
-        return self._boundary_edges
+        return np.flatnonzero(self._edge_on_border)
 
     @property
-    def boundary_vertices(self) -> list:
-        if self._boundary_vertices is None:
+    def boundary_vertices(self) -> np.ndarray:
+        """Array of indices of all vertices that are on the boundary
+        """
+        if self._vertex_on_border is None:
             self._compute_interior_boundary_vertices()
-        return self._boundary_vertices
-    
+        return np.flatnonzero(self._vertex_on_border)
+     
     @property
-    def interior_vertices(self) -> list:
-        if self._interior_vertices is None:
+    def interior_vertices(self) -> np.ndarray:
+        """Array of indices of all vertices that are **not** on the boundary
+        """
+        if self._vertex_on_border is None:
             self._compute_interior_boundary_vertices()
-        return self._interior_vertices
+        return np.flatnonzero(~self._vertex_on_border)
+
 
     ###### Connectivity ######
 
@@ -233,8 +180,8 @@ class SurfaceMesh(Mesh):
             self._half_edges : dict = None # (v1,v2) -> (corner, previous, next, opposite, face, i1, i2)
             self._Cn2he      : dict = None # corner -> (v1,v2)
             self._adjVF2Cn   : dict = None # vertex,face -> corner
-            self._adjV2Cn    : dict = None # vertex -> corners
-            self._adjF2Cn    : dict = None # face -> corners
+            self._adjV2Cn    : list = None # vertex -> corners
+            self._adjF2Cn    : list = None # face -> corners
             self._face_id    : dict = None # (list of vertices) -> face
         
         def clear(self):
@@ -246,10 +193,10 @@ class SurfaceMesh(Mesh):
             self._half_edges : dict = None # (v1,v2) -> (corner, previous, next, opposite, face, i1, i2)
             self._Cn2he      : dict = None # corner -> (v1,v2)
             self._adjVF2Cn   : dict = None # vertex,face -> corner
-            self._adjV2Cn    : dict = None # vertex -> corners
-            self._adjF2Cn    : dict = None # face -> first corner
+            self._adjV2Cn    : list = None # vertex -> corners
+            self._adjF2Cn    : list = None # face -> first corner
             self._face_id    : dict = None # (list of vertices) -> face
-
+        
         def _compute_face_ids(self):
             self._face_id = dict()
             for iF, F in enumerate(self.mesh.faces):
@@ -272,19 +219,16 @@ class SurfaceMesh(Mesh):
         def _compute_connectivity(self):
             super()._compute_connectivity()
 
-            ### Compute corner connectivity dictionnaries
-            self._adjV2Cn = dict([(i,set()) for i in self.mesh.id_vertices])
+            ### Compute corner connectivity dictionaries
+            self._adjV2Cn = [[] for _ in self.mesh.id_vertices]
             self._adjVF2Cn = dict()
-            self._adjF2Cn = dict()
+            self._adjF2Cn = [-1 for _ in self.mesh.id_faces]
             for iC in self.mesh.id_corners:
                 v,f = self.mesh.face_corners.element(iC), self.mesh.face_corners.adj(iC)
-                self._adjV2Cn[v].add(iC)
+                self._adjV2Cn[v].append(iC)
                 self._adjVF2Cn[(v,f)] = iC
-                if f not in self._adjF2Cn:
+                if self._adjF2Cn[f] == -1:
                     self._adjF2Cn[f] = iC
-            for v in self.mesh.id_vertices:
-                # recast sets as list for indexing and sorting
-                self._adjV2Cn[v] = list(self._adjV2Cn[v])
                 
             ### Compute half edges
             self._half_edges = dict()
@@ -305,9 +249,8 @@ class SurfaceMesh(Mesh):
                     self._half_edges[(B,A)][3] = iC1
 
             ### Sorting vertex neighborhoods
-            if config.sort_neighborhoods and isinstance(self.mesh, SurfaceMesh):
+            if config.sort_neighborhoods:
                 # Neighborhood should be sorted to have a clockwise order
-                # Ignore sorting for volume meshes
                 self._sort_vertex_neighborhoods()
             
         def _sort_vertex_neighborhoods(self):
@@ -336,11 +279,11 @@ class SurfaceMesh(Mesh):
                         if Cn is None : break
                         Cn = self.next_corner(Cn)
                 self._adjV2Cn[A].sort(key = lambda c : sort_index[c])
-                sort_indexV = dict()
-                for v in self._adjV2V[A]:
-                    # all vertices have an associated corner except the last one (opposite half edge does not exist on boundary)
-                    sort_indexV[v] = sort_index.get(self.half_edge_to_corner(A,v), -float("inf"))
-                self._adjV2V[A].sort(key = lambda v : sort_indexV[v])
+                adjV = self._adjV2V[A]
+                # all vertices have an associated corner except the last one (opposite half edge does not exist on boundary)
+                keys = [sort_index.get(self.half_edge_to_corner(A,v), -float("inf")) for v in adjV]
+                order = sorted(range(len(adjV)), key = lambda i : keys[i])
+                self._adjV2V[A] = [adjV[i] for i in order]
 
         ##### Vertices to elements
 
@@ -368,8 +311,8 @@ class SurfaceMesh(Mesh):
             """
             if self._adjV2Cn is None :
                 self._compute_connectivity()
-            return self._adjV2Cn.get(V, None)
-        
+            return self._adjV2Cn[V]
+                
         def vertex_to_corner_in_face(self, V: int, F: int) -> int:
             """
             The corner `C` corresponding to vertex `V` in face `F`.
@@ -462,6 +405,8 @@ class SurfaceMesh(Mesh):
         #### Edge to element
         
         def half_edge_to_corner(self, u: int, v: int) -> int:
+            if self._half_edges is None:
+                self._compute_connectivity()
             return self._half_edges.get((u,v), [None])[0]
 
         def direct_face(self, u: int, v: int, return_inds: bool = False):
@@ -530,13 +475,10 @@ class SurfaceMesh(Mesh):
             Returns:
                 (int,int): (u,v) pair of vertex indices, or (None,None)
             """
-            F1 = self.mesh.faces[iF1]
-            n = len(F1)
-            for i in range(n):
-                A,B = F1[i], F1[(i+1)%n]
-                if self.opposite_face(A,B,iF1)==iF2:
-                    return utils.keyify(A,B)
-            return None,None
+            common = np.intersect1d(self.mesh.faces[iF1], self.mesh.faces[iF2])
+            if common.shape != (2,):
+                return None, None
+            return utils.keyify(int(common[0]), int(common[1]))
 
         ##### Face to element
 

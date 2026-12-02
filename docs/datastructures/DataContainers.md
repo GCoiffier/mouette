@@ -12,6 +12,9 @@ title: "Data Management"
 
 - Finally, a [`VolumeMesh`](./VolumeMeshes.md) objects adds a `cells` container and two corner containers: `cell_corners` and `cell_faces`.
 
+Since mouette version `2.0`, data containers are wrappers around numpy arrays. This allows for efficient vectorization of computations (for instance, for computing attributes).
+
+Data containers allow to manage attributes, which are additional data associated to each element in the container. Methods are provided for creating, registering, accessing or deleting attributes. For instance, a `"normals"` attribute can be defined for each face of a surface mesh, or a `"uv_coords"` attribute can be defined at each face corners. Attributes are exported with the mesh when the output format supports them. See [the specific documentation on attributes](../attributes/attributes.md)
 
 ## The `DataContainer` class
 
@@ -23,17 +26,8 @@ title: "Data Management"
     options:
       heading_level: 3
       
-## The special case of corner containers
+## The `CornerDataContainer` class
 
 ::: mouette.mesh.data_container.CornerDataContainer
     options:
       heading_level: 3
-
-## Attributes
-
-::: mouette.mesh.mesh_attributes
-    options:
-      heading_level: 3
-      members:
-        - Attribute
-        - ArrayAttribute

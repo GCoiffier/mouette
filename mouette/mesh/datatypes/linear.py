@@ -1,6 +1,5 @@
-from ..mesh_data import RawMeshData
+from ..data_container import DataContainer
 from .base import Mesh
-from ... import utils
 
 class PolyLine(Mesh): 
     """
@@ -12,8 +11,10 @@ class PolyLine(Mesh):
         __str__: Representation of the object and its elements as a string.
     """
 
-    def __init__(self, data : RawMeshData = None):
-        Mesh.__init__(self, 1, data)
+    def __init__(self, vertices : DataContainer, edges : DataContainer):
+        vertices = vertices or DataContainer(id="vertices")
+        edges = edges or DataContainer(id="edges")
+        Mesh.__init__(self, vertices=vertices, edges=edges)
         self.connectivity = PolyLine._Connectivity(self) 
 
     def __str__(self):
@@ -46,8 +47,8 @@ class PolyLine(Mesh):
         def __init__(self, master):
             self.mesh = master
 
-            self._edge_id : dict = None # (v1, v2) -> edge | None
-            self._adjV2V : dict = None # vertex -> vertex
+            self._edge_id : dict = None # (v1, v2) -> edge
+            self._adjV2V : list = None # vertex -> vertex
 
         def clear(self):
             """
@@ -58,23 +59,20 @@ class PolyLine(Mesh):
             self._adjV2V = None
 
         def _compute_connectivity(self):
-            self._adjV2V = dict([(i,set()) for i in self.mesh.id_vertices ])
+            self._adjV2V = [[] for _ in self.mesh.id_vertices]
 
             for (A,B) in self.mesh.edges:
                 assert A != B # should not be possible
-                self._adjV2V[A].add(B)
-                self._adjV2V[B].add(A)
-                    
-            for U in self.mesh.id_vertices:
-                self._adjV2V[U] = list(self._adjV2V[U])
+                self._adjV2V[A].append(int(B))
+                self._adjV2V[B].append(int(A))
 
         def _compute_edge_id(self):
             self._edge_id = dict()
-            for iE,E in enumerate(self.mesh.edges):
-                key = utils.keyify(E)
+            for iE,(A,B) in enumerate(self.mesh.edges):
+                key = max(A,B) + len(self.mesh.vertices)*min(A,B)
                 self._edge_id[key] = iE
 
-        def edge_id(self, V1:int, V2:int)->int:
+        def edge_id(self, V1:int, V2:int)->int|None:
             """
             Identifier of an edge. If `self.edges[i]` contains edges `(A,B)`, then `edge_id(A,B)=edge_id(B,A)=i`
             
@@ -89,7 +87,7 @@ class PolyLine(Mesh):
             """
             if self._edge_id is None:
                 self._compute_edge_id()
-            key = utils.keyify(V1,V2)
+            key = max(V1,V2) + len(self.mesh.vertices)*min(V1,V2)
             return self._edge_id.get(key, None)
 
         def other_edge_end(self, E:int, V:int) -> int:
@@ -120,7 +118,7 @@ class PolyLine(Mesh):
                 V (int): vertex id
 
             Returns:
-                list: list of vertices `W` such that `(V,W)` is a valid edge in the polyline.
+                list: list of vertices `W` such that `(V,W)` is a valid edge in the mesh.
             """
             if self._adjV2V is None : 
                 self._compute_connectivity()

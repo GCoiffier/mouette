@@ -21,7 +21,6 @@ class HeatMethodDistance(Logger):
     @allowed_mesh_types(SurfaceMesh)
     def __init__(self, 
         mesh : SurfaceMesh, 
-        save_on_mesh: bool = True, 
         diffuse_coeff : float = 1., 
         verbose = False, 
         **kwargs
@@ -44,7 +43,6 @@ class HeatMethodDistance(Logger):
         super().__init__("HeatMethod", verbose)
         assert mesh.is_triangular()
         self.mesh = mesh
-        self.save_on_mesh : bool = save_on_mesh
         self.conn : SurfaceConnectionFaces = kwargs.get("custom_connection", None)
         self.diffuse_coeff = diffuse_coeff
         self.initialized : bool = False

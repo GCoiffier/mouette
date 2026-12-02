@@ -22,6 +22,7 @@ See a full example [here](https://github.com/GCoiffier/mouette/blob/main/example
 :::mouette.processing.heat_method
     options:
         filters:
+        - "!Mesh"
         - "!PointCloud"
         - "!PolyLine"
         - "!SurfaceMesh"

@@ -1,8 +1,7 @@
 from .base import FrameField
 
 from ...mesh.datatypes import *
-from ...mesh.mesh_data import RawMeshData
-from ...mesh.mesh_attributes import Attribute
+from ...mesh.mesh_attributes import SparseAttribute
 
 from ... import attributes
 from ..features import FeatureEdgeDetector
@@ -38,7 +37,7 @@ class FrameField3DVertices(FrameField):
         supporting_mesh.enable_boundary_connectivity()
 
         self.boundary_mesh : SurfaceMesh = None
-        self.vertex_normals : Attribute = None
+        self.vertex_normals : SparseAttribute = None
         self.n_smooth = kwargs.get("n_smooth", 3)
         self.smooth_attach_weight = kwargs.get("smooth_attach_weight", None)
 
@@ -46,7 +45,7 @@ class FrameField3DVertices(FrameField):
         self.var = np.concatenate([SphericalHarmonics.EYE]*len(self.mesh.vertices)) # representation vectors in spherical harmonics basis
 
         self._omegas : dict = None # rotation on edges
-        self._singuls_tri : Attribute = None # value of defect on every triangle
+        self._singuls_tri : SparseAttribute = None # value of defect on every triangle
 
         self.features : bool = feature_edges # whether feature edges are enabled or not
         self.feat : FeatureEdgeDetector = kwargs.get("custom_boundary_features", None)
@@ -59,7 +58,7 @@ class FrameField3DVertices(FrameField):
         self.vertex_normals = attributes.vertex_normals(self.boundary_mesh, persistent=False, interpolation="angle")
         
         self.log(" | Compute spherical harmonics coordinates on the boundary")
-        face_bases_sh = Attribute(float, 9)
+        face_bases_sh = SparseAttribute(float, 9)
         for iF,F in enumerate(self.boundary_mesh.faces):
             pA,pB,pC = (self.boundary_mesh.vertices[v] for v in F)
             _,_,NF = geom.face_basis(pA,pB,pC)
@@ -71,7 +70,7 @@ class FrameField3DVertices(FrameField):
                 face_bases_sh[iF] = SphericalHarmonics.from_vec3(axis)
             else:
                 face_bases_sh[iF] =  Vec(0., 0., 0., 0., 1., 0., 0., 0., 0.)
-        vertex_bases_sh = Attribute(float, 9)
+        vertex_bases_sh = SparseAttribute(float, 9)
         vertex_bases_sh = attributes.interpolate_faces_to_vertices(self.boundary_mesh, face_bases_sh, vertex_bases_sh, weight="angle")
 
         self.frames = [Rotation.identity() for _ in self.mesh.id_vertices]
@@ -234,7 +233,7 @@ class FrameField3DVertices(FrameField):
 
     @property
     def singularity_graph(self):
-        singu_graph = PolyLine()
+        singu_graph = RawMeshData()
         singuls_on_graph = singu_graph.edges.create_attribute("singus", float)
         bary_tet = attributes.cell_barycenter(self.mesh, persistent=False)
         bary_tri = attributes.face_barycenter(self.mesh, persistent=False)
@@ -252,7 +251,7 @@ class FrameField3DVertices(FrameField):
                 singu_graph.edges.append((2*n, 2*n+1))
                 singuls_on_graph[n] = self.singuls[Tri]
                 n += 1
-        return singu_graph
+        return singu_graph.instantiate(1)
 
     def export_as_mesh(self) -> SurfaceMesh:
         """
@@ -264,7 +263,8 @@ class FrameField3DVertices(FrameField):
         self._check_init()
         L = attributes.mean_edge_length(self.mesh,50)
         FFMesh = RawMeshData()
-        col = FFMesh.faces.create_attribute("color", float, 3)
+        col = np.zeros((12*len(self.mesh.vertices), 3), dtype=np.float64)
+        col = FFMesh.faces_attr.create_attribute("color", float, 3)
         RED,GREEN,BLUE = Vec(1.,0.,0), Vec(0.,1.,0.), Vec(0.,0.1,1.)
         
         for i,pV in enumerate(self.mesh.vertices):
@@ -290,4 +290,5 @@ class FrameField3DVertices(FrameField):
             col[12*i+5] = BLUE
             col[12*i+8] = BLUE
             col[12*i+9] = BLUE
-        return SurfaceMesh(FFMesh)
+        FFMesh.faces_attr["color"] = col
+        return FFMesh.instantiate()

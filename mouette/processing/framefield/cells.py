@@ -8,9 +8,8 @@ import warnings
 
 from .base import FrameField
 
-from ...mesh.datatypes import PolyLine,SurfaceMesh,VolumeMesh
-from ...mesh.mesh_data import RawMeshData
-from ...mesh.mesh_attributes import Attribute, ArrayAttribute
+from ...mesh.datatypes import *
+from ...mesh.mesh_attributes import SparseAttribute, Attribute
 
 from ... import attributes, utils, geometry as geom
 
@@ -45,14 +44,14 @@ class FrameField3DCells(FrameField):
         self.smooth_attach_weight = kwargs.get("smooth_attach_weight", None)
         self._boundary_mesh : SurfaceMesh = None
 
-        self._fnormals : ArrayAttribute = None
-        self._cell_on_bnd : Attribute = None
+        self._fnormals : Attribute = None
+        self._cell_on_bnd : SparseAttribute = None
 
         self.frames : list = None # raw representation of frames as scipy.Rotation objects
         self.var = np.zeros(9*len(self.mesh.cells))
 
-        self._singul_vertices : Attribute = None
-        self._singul_edges : Attribute = None
+        self._singul_vertices : SparseAttribute = None
+        self._singul_edges : SparseAttribute = None
 
     def read_from_file(self, file_path :str):
         """Reads the values of the frames from a .frame file
@@ -112,7 +111,7 @@ class FrameField3DCells(FrameField):
         self._cell_on_bnd = attributes.cell_faces_on_boundary(self.mesh)
 
         self.log(" | Compute spherical harmonics coordinates on the boundary")
-        face_bases_sh = Attribute(float, 9)
+        face_bases_sh = SparseAttribute(float, 9)
         for iF,F in enumerate(self._boundary_mesh.faces):
             NF = self._fnormals[iF]
             axis = geom.cross(Vec(0.,0.,1.), NF)
@@ -265,7 +264,7 @@ class FrameField3DCells(FrameField):
         for e in self.singular_edges:
             A,B = self.mesh.edges[e]
             singu_graph.edges.append((indir[A], indir[B]))
-        return PolyLine(singu_graph)
+        return singu_graph.instantiate()
 
     def flag_singularities(self):
         self._check_init()
@@ -319,7 +318,7 @@ class FrameField3DCells(FrameField):
         self._check_init()
         L = attributes.mean_edge_length(self.mesh,100)
         FFMesh = RawMeshData()
-        col = FFMesh.faces.create_attribute("color", float, 3)
+        col = np.zeros((12*len(self.mesh.cells), 3), dtype=np.float64)
         RED,GREEN,BLUE = Vec(1.,0.,0), Vec(0.,1.,0.), Vec(0.,0.,1.)
         barycenters = attributes.cell_barycenter(self.mesh, persistent=False)
 
@@ -346,4 +345,5 @@ class FrameField3DCells(FrameField):
             col[12*iC+5] = BLUE
             col[12*iC+8] = BLUE
             col[12*iC+9] = BLUE
-        return SurfaceMesh(FFMesh)
+        FFMesh.faces_attr["color"] = col
+        return FFMesh.instantiate()

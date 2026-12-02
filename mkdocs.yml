@@ -87,7 +87,6 @@ nav:
 
   - About: 
     - "about/installation.md"
-    - "about/dependencies.md"
     - "about/license.md"
 
   - Data structures:
@@ -107,6 +106,7 @@ nav:
     - "manipulating_data/subdivision.md"
 
   - Attributes:
+    - "attributes/attributes.md"
     - "attributes/global.md"
     - "attributes/per_elements.md"
     - "attributes/interpolation.md"
@@ -116,7 +116,6 @@ nav:
     - "algorithms/shortest_paths.md"
     - "algorithms/heat_method.md"
     - "algorithms/feature_detection.md"
-    - "algorithms/parametrization/surface_cutting.md"
     - "algorithms/normal_estimation.md"
     - "algorithms/shape_operator.md"
 
@@ -137,6 +136,7 @@ nav:
       - "algorithms/parametrization/cone_param.md"
       - "algorithms/parametrization/ff_integration.md"
       - "algorithms/parametrization/orbifold_tutte.md"
+      - "algorithms/parametrization/surface_cutting.md"
       - "algorithms/parametrization/distortion.md"
 
     - Spatial queries:

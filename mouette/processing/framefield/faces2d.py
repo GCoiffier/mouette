@@ -1,7 +1,6 @@
 from .base import FrameField
-from ...mesh.mesh_data import RawMeshData
 from ...mesh.datatypes import *
-from ...mesh.mesh_attributes import Attribute
+from ...mesh.mesh_attributes import Attribute, SparseAttribute
 from ... import geometry as geom
 from ... import operators
 
@@ -12,6 +11,7 @@ from ...attributes import cotangent, angle_defects, mean_edge_length
 from ..features import FeatureEdgeDetector
 from ..connection import SurfaceConnectionFaces
 from .. import trees
+from ...config import persistent_intermediate_attributes
 
 import numpy as np
 from math import pi, atan2
@@ -49,8 +49,8 @@ class _BaseFrameField2DFaces(FrameField) :
         self.initialized = False
 
     def _initialize_attributes(self):
-        self.cot = cotangent(self.mesh, persistent=False)
-        self.defect = angle_defects(self.mesh,persistent=False, dense=True)
+        self.cot = cotangent(self.mesh, persistent=persistent_intermediate_attributes)
+        self.defect = angle_defects(self.mesh,persistent=persistent_intermediate_attributes)
         if self.feat is None:
             self.feat = FeatureEdgeDetector(only_border = not self.features, verbose=self.verbose)(self.mesh)
         if self.conn is None:
@@ -105,7 +105,7 @@ class _BaseFrameField2DFaces(FrameField) :
             edge_rot = self.mesh.edges.get_attribute("angles")
             edge_rot.clear()
         else:
-            edge_rot = self.mesh.edges.create_attribute("angles", float, dense=True)
+            edge_rot = self.mesh.edges.create_attribute("angles", float)
             # the rotation induced by the frame field on every edge
             # if edge is uv, positive orientation is from T(uv) to T(vu)
 
@@ -124,16 +124,10 @@ class _BaseFrameField2DFaces(FrameField) :
             # matching
             u2 = utils.maths.roots(f2, self.order)[0]
             angles = [utils.maths.angle_diff( cmath.phase(u2) - a2, cmath.phase(u1) - a1) for u1 in utils.maths.roots(f1, self.order)]
-            abs_angles = [abs(_a) for _a in angles]
-            i_angle = np.argmin(abs_angles)
+            i_angle = np.argmin([abs(_a) for _a in angles])
             edge_rot[ie] = angles[i_angle]
 
-        if self.mesh.vertices.has_attribute(singul_attr_name):
-            singuls = self.mesh.vertices.get_attribute(singul_attr_name)
-            singuls.clear()
-        else:
-            singuls = self.mesh.vertices.create_attribute(singul_attr_name, int)
-        
+        singuls = self.mesh.vertices.create_attribute(singul_attr_name, int, sparse=True)
         for v in self.mesh.id_vertices:
             angle = self.defect[v]
             for e in self.mesh.connectivity.vertex_to_edges(v):
@@ -151,7 +145,7 @@ class _BaseFrameField2DFaces(FrameField) :
         Returns:
             PolyLine: representation of the frame field
         """
-        FFMesh = RawMeshData()
+        raw = RawMeshData()
         L = mean_edge_length(self.mesh)/3
         n = self.order+1
         for id_face, face in enumerate(self.mesh.faces):
@@ -162,10 +156,10 @@ class _BaseFrameField2DFaces(FrameField) :
             bary = (pA+pB+pC)/3 # reference point for display
             cmplx = [geom.rotate_around_axis(basis, normal, angle + 2*k*pi/self.order) for k in range(self.order)]
             pts = [bary + abs(self.var[id_face])*L*r for r in cmplx]
-            FFMesh.vertices.append(bary)
-            FFMesh.vertices += pts
-            FFMesh.edges += [(n*id_face, n*id_face+k) for k in range(1,n)]
-        return PolyLine(FFMesh)
+            raw.vertices.append(bary)
+            raw.vertices += pts
+            raw.edges += [(n*id_face, n*id_face+k) for k in range(1,n)]
+        return raw.instantiate()
 
 class FrameField2DFaces(_BaseFrameField2DFaces) : 
 
@@ -192,7 +186,7 @@ class FrameField2DFaces(_BaseFrameField2DFaces) :
             cotan=self.use_cotan, 
             connection=self.conn, 
             order=self.order).tocsc()
-        A = operators.area_weight_matrix_faces(self.mesh).tocsc()
+        A = operators.area_weight_matrix_faces(self.mesh)
 
         ###### Border ######
         if len(self.feat.feature_vertices)>0: # We have a border / feature elements -> linear solve
@@ -265,7 +259,7 @@ class TrivialConnectionFaces(_BaseFrameField2DFaces):
     @allowed_mesh_types(SurfaceMesh)
     def __init__(self, 
         supporting_mesh : SurfaceMesh, 
-        singus_indices : Attribute,
+        singus_indices : SparseAttribute,
         free_boundary : bool = True,
         order : int = 4, 
         verbose : bool=True,
@@ -293,7 +287,7 @@ class TrivialConnectionFaces(_BaseFrameField2DFaces):
         Returns:
             TrivialConnectionFaces : the frame field (not initialized nor smoothed)
         """
-        singuls = Attribute(float)
+        singuls = SparseAttribute(float)
         return cls(supporting_mesh, singuls, free_boundary=True, order=order, verbose=verbose, **kwargs)
     
     def initialize(self):

@@ -3,6 +3,7 @@ from ...mesh.datatypes import *
 from ...geometry import Vec
 from ... import operators
 from ..border import extract_border_cycle
+from ...attributes import scatter_vertices_to_corners
 from ...attributes.glob import euler_characteristic
 from ...utils.argument_check import check_argument
 
@@ -103,9 +104,9 @@ class TutteEmbedding(BaseParametrization):
         if euler_characteristic(self.mesh)!=1:
             raise Exception("Mesh is not a topological disk. Cannot run parametrization.")
         
-        Ubnd,Vbnd = self._initialize_boundary(self._bnd_mode)
+        UVbnd = self._initialize_boundary(self._bnd_mode)
 
-        lap = operators.laplacian(self.mesh, cotan=self._use_cotan)
+        lap = operators.laplacian(self.mesh, cotan=self._use_cotan, format="csr")
         freeInds = self.mesh.interior_vertices
         if self._bnd_mode in (
             TutteEmbedding.BoundaryMode.CUSTOM, 
@@ -115,66 +116,54 @@ class TutteEmbedding(BaseParametrization):
         else: # otherwise boundary should be sorted
             bndInds = extract_border_cycle(self.mesh)
 
-        LI = lap[freeInds, :][:, freeInds]
-        LB = lap[freeInds, :][:, bndInds]
+        lines = lap[freeInds,:]
+        LI = lines[:, freeInds].tocsc()
+        LB = lines[:, bndInds]
+        solver = linalg.splu(LI)
+        UVint = solver.solve(-LB @ UVbnd)
 
-        U = linalg.spsolve(LI, -LB.dot(Ubnd))
-        V = linalg.spsolve(LI, -LB.dot(Vbnd))
+        UV = np.zeros((len(self.mesh.vertices),2), dtype=np.float64)
+        UV[bndInds,:] = UVbnd
+        UV[freeInds,:] = UVint
 
         if self.save_on_corners:
-            self.uvs = self.mesh.face_corners.create_attribute("uv_coords", float, 2, dense=True)
-            for i,v in enumerate(freeInds):
-                for c in self.mesh.connectivity.vertex_to_corners(v):
-                    self.uvs[c] = Vec(U[i], V[i])
-            for i,v in enumerate(bndInds):
-                for c in self.mesh.connectivity.vertex_to_corners(v):
-                    self.uvs[c] = Vec(Ubnd[i], Vbnd[i])
+            self.uvs = scatter_vertices_to_corners(self.mesh, UV, "uv_coords")
         else:
-            self.uvs = self.mesh.vertices.create_attribute("uv_coords", float, 2, dense=True)
-            for i,v in enumerate(freeInds):
-                self.uvs[v] = Vec(U[i], V[i])
-            for i,v in enumerate(bndInds):
-                self.uvs[v] = Vec(Ubnd[i], Vbnd[i])
+            self.uvs = self.mesh.vertices.register_array_as_attribute("uv_coords", UV)
 
     def _initialize_boundary(self, boundary_mode):
         n = len(self.mesh.boundary_vertices)
-        U, V = np.zeros(n), np.zeros(n)
+        UV = np.zeros((n,2))
         if boundary_mode == TutteEmbedding.BoundaryMode.CUSTOM:
-            return self._custom_bnd[:,0], self._custom_bnd[:,1]
+            return self._custom_bnd
         
         elif boundary_mode == TutteEmbedding.BoundaryMode.XY:
-            for iv,v in enumerate(self.mesh.boundary_vertices):
-                U[iv] = self.mesh.vertices[v][0]
-                V[iv] = self.mesh.vertices[v][1]
-        
+            return self.mesh.vertices._data[self.mesh.boundary_vertices,:2]
+            
         elif boundary_mode == TutteEmbedding.BoundaryMode.XZ:
-            for iv,v in enumerate(self.mesh.boundary_vertices):
-                U[iv] = self.mesh.vertices[v][0]
-                V[iv] = self.mesh.vertices[v][2]
+            return self.mesh.vertices._data[self.mesh.boundary_vertices,0:3:2]
 
         elif boundary_mode == TutteEmbedding.BoundaryMode.CIRCLE:
             for i in range(n):
                 rt = cmath.rect(1., -2*pi*i/n)
-                U[i] = rt.real
-                V[i] = rt.imag
+                UV[i] = [rt.real, rt.imag]
+            return UV
                 
         elif boundary_mode == TutteEmbedding.BoundaryMode.SQUARE:
             corners = [0, n//4, n//2, (3*n)//4]
-            U[corners[0]], V[corners[0]] = 0,0
-            U[corners[1]], V[corners[1]] = 1,0
-            U[corners[2]], V[corners[2]] = 1,1
-            U[corners[3]], V[corners[3]] = 0,1
+            UV[corners[0]] = 0,0
+            UV[corners[1]] = 1,0
+            UV[corners[2]] = 1,1
+            UV[corners[3]] = 0,1
             for i in range(1, n//4):
-                U[i] = 4*i/n
+                UV[i,0] = 4*i/n
                 # V = 0
             for i,v in enumerate(range(n//4+1, n//2)):
-                U[v] = 1
-                V[v] = 4*i/n
+                UV[v] = 1, 4*i/n
             for i,v in enumerate(range(n//2+1, (3*n)//4)):
-                U[v] = 1-4*i/n
-                V[v] = 1
+                UV[v] = 1-4*i/n, 1
             for i,v in enumerate(range((3*n)//4+1, n)):
                 # U = 0
-                V[v] = 1-4*i/n
-            V = 1-V
-        return U, V
+                UV[v, 1] = 1-4*i/n
+            UV[:,1] = 1-UV[:,1]
+        return UV

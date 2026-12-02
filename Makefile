@@ -8,4 +8,4 @@ test:
 	python -m pytest --cov=mouette tests/
 
 servedoc:
-	python -m mkdocs serve
+	python -m zensical serve

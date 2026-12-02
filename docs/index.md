@@ -9,7 +9,6 @@ Mouette (French for seagull) stands for _Maillages, OUtils Et Traitement auTomat
 
 mouette supports four types of geometries: point clouds (dim 0), polylines (dim 1), surface meshes (dim 2) and volume meshes (dim 3).
 
-
 ```python
 import numpy as np
 import mouette as M
@@ -17,7 +16,7 @@ import mouette as M
 ### From numpy arrays
 vertices = np.array([[0,0,0],[1,2,3],[1,-1,0],[0,1,-2]])
 faces = np.array([[0,1,2], [0,1,3]])
-surface1 = M.mesh.from_arrays(vertices,F=faces) # a simple quad
+surface1 = M.mesh.from_arrays(V=vertices,F=faces) # a simple quad
 
 ### From files
 surface2 = M.mesh.load("path/to/my/mesh/mesh.obj")
@@ -26,16 +25,8 @@ surface2 = M.mesh.load("path/to/my/mesh/mesh.obj")
 surface3 = M.procedural.torus(50,20)
 ```
 
-`mouette` supports a variety of file formats: 
+`mouette` supports a variety of file formats, including wavefront (.obj), medit (.mesh), stl, ply, off, msh, vtk, tet and geogram_ascii.
 
-- wavefront (.obj)
-- medit (.mesh)
-- stl
-- ply (only for input)
-- off
-- tet
-- geogram (.geogram_ascii), see [https://github.com/BrunoLevy/geogram](https://github.com/BrunoLevy/geogram)
-- xyz (for point clouds).
 
 ### Saving a mesh
 
@@ -79,7 +70,7 @@ Attributes can store booleans, integers, floating-point numbers, complex numbers
 Mouette also implements classical quantities to be computed on a mesh as attributes in the `M.attributes`submodule:
 
 ```python
-degree = M.attributes.vertex_degree(mesh) # number of neighbors of each vertex
+degree = M.attributes.degree(mesh) # number of neighbors of each vertex
 lengths = M.attributes.edge_length(mesh) # length of each edge
 areas = M.attributes.face_area(mesh) # area of each face
 angles = M.attributes.corner_angles(mesh) # angle at each face corner
