@@ -39,18 +39,18 @@ Attributes can store booleans, integers, floating-point numbers, complex numbers
 #### Call geometry processing algorithms
 
 ```python
+from mouette.processing import parametrization, framefield
 
 ff = framefield.SurfaceFrameField(mesh, "vertices", order=4, verbose=True)
 ff.run()
 ffmesh = ff.export_as_mesh()
 M.mesh.save(ffmesh, "framefield.mesh")
+
+lscm = parametrization.LSCM(mesh)
+lscm.run()
+M.mesh.save(lscm.flat_mesh, "flat_mesh.obj")
 ```
 
 #### And much more
 
 See full documentation at https://gcoiffier.github.io/mouette/
-
-
-### Run tests
-
-`python -m pytest tests/`
