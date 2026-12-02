@@ -63,7 +63,7 @@ class LevenbergMarquardt(Logger):
     def __init__(self,
         HP : LMParameters = LMParameters(), 
         verbose : LMVerboseOptions = LMVerboseOptions(),
-        **kwargs):
+    ):
         super().__init__("LMopt",verbose.logger_verbose)
         self.verbose_options = verbose
         self.HP = HP
@@ -213,7 +213,7 @@ class LevenbergMarquardt(Logger):
                         mu = self.HP.beta*mu
                         update=False
                         continue
-                    grad_stop, grad_norm = self._stop_criterion_projgrad(q)
+                    grad_stop, grad_norm = self._stop_criterion_projgrad(q, self.X)
                     if grad_stop:
                         return self._end_optimization(Ex, "projected grad norm on constraints < min_grad_norm")
 
@@ -285,24 +285,32 @@ class LevenbergMarquardt(Logger):
             self.log("Manual interruption")
         return self._end_optimization(Ex, "max iteration reached")
 
-    def _stop_criterion_projgrad(self, G):
-        # Projected gradient on the orthogonal of space spanned by constraints should have small norm
+    def _stop_criterion_projgrad(self, G, x):
+        """First-order stationarity measure ||P_C(x - G) - x||, with C = {l <= Ax <= u} and G the energy gradient.
+
+        For equality constraints and feasible x, this is the norm of the projection of G onto the tangent
+        space {s : As = 0}; for inequalities, onto the tangent cone of the active constraints. If x is
+        infeasible, the distance to feasibility is included, so the criterion cannot fire before feasibility.
+        """
         if self._cstM is None:
             xnorm = np.sqrt(np.dot(G,G))
         else:
             n = self._cstM.shape[1]
+            q = G - x # min 1/2 |z|^2 - (x-G)^T z  s.t.  l <= Az <= u   ->   z = P_C(x - G)
             if self._stop_criterion_instance is None:
                 self._stop_criterion_instance = OSQP()
                 self._stop_criterion_instance.setup(
-                    P=sp.eye(n,format=("csc")), 
-                    q=-2*G, 
+                    P=sp.eye(n,format=("csc")),
+                    q=q,
                     A = self._cstM, l = self._cstL, u = self._cstU,
+                    eps_abs=1e-9, eps_rel=1e-9, max_iter=4000, polish=True,
                     verbose=self.verbose_options.solver_verbose)
             else:
-                self._stop_criterion_instance.update(q=-2*G)
-            x = self._stop_criterion_instance.solve(raise_error=False).x
-            if x is None: return False, 0.
-            xnorm = np.sqrt(np.dot(x,x))
+                self._stop_criterion_instance.update(q=q)
+            z = self._stop_criterion_instance.solve(raise_error=False).x
+            if z is None or z[0] is None: return False, 0.
+            d = z - x
+            xnorm = np.sqrt(np.dot(d,d))
         return xnorm<self.HP.MIN_GRAD_NORM, xnorm
 
     def _end_optimization(self, energy, message):

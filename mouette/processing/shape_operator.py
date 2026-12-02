@@ -9,7 +9,7 @@ from .. import attributes
 from .. import config
 
 @njit(cache=True, parallel=True)
-def _shape_operator_kernel(V, N_ref, ptr, idx):
+def _shape_operator_kernel(V, Normals, ptr, idx):
     """Fits a second order jet on the patch of each vertex and returns the Vx2x2 array of shape operators.
     The patch of vertex v is given in CSR format by idx[ptr[v]:ptr[v+1]]"""
     nV = V.shape[0]
@@ -31,7 +31,7 @@ def _shape_operator_kernel(V, N_ref, ptr, idx):
         D = pts - c
         _, vecs = np.linalg.eigh(D.T @ D)
         N = np.ascontiguousarray(vecs[:, 0])
-        if np.dot(N, N_ref[v]) < 0: N = -N
+        if np.dot(N, Normals[v]) < 0: N = -N
         X = np.ascontiguousarray(vecs[:, 2]) # first principal direction: unit and tangent
         Y = np.array((
             X[1]*N[2] - X[2]*N[1],

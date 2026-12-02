@@ -29,6 +29,7 @@ def test_cutting_edges():
     cut_graph = cutter.cut_graph
     assert isinstance(cut_graph, M.mesh.PolyLine)
     assert len(cut_graph.edges) == len(cutter.cut_edges)
+    M.mesh.save(cutter.cut_mesh, "cut.mesh")
 
 
 @pytest.mark.parametrize("mesh,singus", [
