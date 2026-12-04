@@ -19,7 +19,7 @@ def _triangle_area(V,F):
 @allowed_mesh_types(SurfaceMesh, VolumeMesh)
 def face_area(mesh : Mesh, name="area", persistent:bool=True) -> Union[Attribute, np.ndarray]:
     """
-    Computes the area of each triangular face.
+    Computes the area of each face.
 
     Parameters:
         mesh (SurfaceMesh): the input mesh

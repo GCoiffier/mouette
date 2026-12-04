@@ -241,7 +241,7 @@ class BoundingVolumeHierarchy:
         self.node_count = self.node_count[:n_nodes]
         self.node_start = self.node_start[:n_nodes]
 
-    def is_node_leaf(self, node_id) -> bool:
+    def _is_node_leaf(self, node_id) -> bool:
         return self.left[node_id] == -1
 
     def _compute_pseudonormals(self):
